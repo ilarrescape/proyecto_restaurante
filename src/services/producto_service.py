@@ -116,6 +116,16 @@ def buscar_producto_por_nombre(session: Session, nombre, cuit_restaurante=None):
     return session.scalar(sentencia)
 
 
+def buscar_productos_por_texto(session: Session, texto, cuit_restaurante=None):
+    texto = (texto or "").strip()
+    if not texto:
+        return []
+    sentencia = select(Producto).where(Producto.nombre_producto.like(f"%{texto}%"))
+    if cuit_restaurante is not None:
+        sentencia = sentencia.where(Producto.cuit_restaurante == cuit_restaurante)
+    return list(session.scalars(sentencia.order_by(Producto.nombre_producto)))
+
+
 def modificar_producto(
     session: Session,
     id_producto,

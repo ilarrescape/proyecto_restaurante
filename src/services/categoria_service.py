@@ -52,6 +52,19 @@ def buscar_categoria_por_nombre(session: Session, nombre):
     return session.scalar(select(Categoria).where(Categoria.nombre_categoria == nombre.strip()))
 
 
+def buscar_categorias_por_texto(session: Session, texto):
+    texto = (texto or "").strip()
+    if not texto:
+        return []
+    return list(
+        session.scalars(
+            select(Categoria)
+            .where(Categoria.nombre_categoria.like(f"%{texto}%"))
+            .order_by(Categoria.nombre_categoria)
+        )
+    )
+
+
 def modificar_categoria(session: Session, id_categoria, nombre, descripcion=None):
     categoria = buscar_categoria(session, id_categoria)
     if categoria is None:

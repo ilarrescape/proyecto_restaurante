@@ -18,6 +18,7 @@ from src.models import Empleado, Restaurante, Rol, Usuario
 from src.services.admin import create_restaurant, create_user, update_user
 from src.services.auth import PERMISSIONS, authenticate, has_permission
 from src.services.categoria_service import (
+    buscar_categorias_por_texto,
     crear_categoria,
     eliminar_categoria,
     listar_categorias,
@@ -25,6 +26,7 @@ from src.services.categoria_service import (
     modificar_categoria,
 )
 from src.services.producto_service import (
+    buscar_productos_por_texto,
     cambiar_estado_producto,
     crear_producto,
     eliminar_producto,
@@ -92,6 +94,23 @@ def render_carta(factory, cuit_usuario, admin):
                 ),
                 use_container_width=True,
             )
+
+            estados = (
+                df["Activo"]
+                .map({True: "Activo", False: "Inactivo"})
+                .value_counts()
+                .rename_axis("Estado")
+                .reset_index(name="Cantidad")
+            )
+            st.plotly_chart(
+                px.pie(
+                    estados,
+                    names="Estado",
+                    values="Cantidad",
+                    title="Productos activos e inactivos",
+                ),
+                use_container_width=True,
+            )
             st.dataframe(df, use_container_width=True)
         else:
             st.info("Todavía no hay productos para mostrar.")
@@ -103,8 +122,13 @@ def render_carta(factory, cuit_usuario, admin):
         else:
             st.info("No hay categorías cargadas. Ejecutá sql/seed.sql o creá una.")
 
-        cat_alta, cat_modificar, cat_eliminar = st.tabs(
-            ["Crear categoría", "Modificar categoría", "Eliminar categoría"]
+        cat_alta, cat_buscar, cat_modificar, cat_eliminar = st.tabs(
+            [
+                "Crear categoría",
+                "Buscar categoría",
+                "Modificar categoría",
+                "Eliminar categoría",
+            ]
         )
 
         with cat_alta:
@@ -117,6 +141,30 @@ def render_carta(factory, cuit_usuario, admin):
                     crear_categoria(s, nombre, descripcion)
                 st.success("Categoría creada.")
                 st.rerun()
+
+        with cat_buscar:
+            with st.form("form_buscar_categoria"):
+                texto = st.text_input("Nombre de la categoría", key="cat_buscar_text")
+                buscar = st.form_submit_button("Buscar categoría")
+            if buscar:
+                with factory() as s:
+                    resultados = buscar_categorias_por_texto(s, texto)
+                if resultados:
+                    st.dataframe(
+                        pd.DataFrame(
+                            [
+                                {
+                                    "ID": c.id_categoria,
+                                    "Nombre": c.nombre_categoria,
+                                    "Descripción": c.descripcion_categoria or "",
+                                }
+                                for c in resultados
+                            ]
+                        ),
+                        use_container_width=True,
+                    )
+                else:
+                    st.info("No se encontraron categorías para ese texto.")
 
         with cat_modificar:
             if not categorias_obj:
@@ -162,8 +210,14 @@ def render_carta(factory, cuit_usuario, admin):
 
         # ---------- Productos ----------
         st.subheader("Productos")
-        prod_alta, prod_modificar, prod_estado, prod_eliminar = st.tabs(
-            ["Crear producto", "Modificar producto", "Activar / Desactivar", "Eliminar producto"]
+        prod_alta, prod_buscar, prod_modificar, prod_estado, prod_eliminar = st.tabs(
+            [
+                "Crear producto",
+                "Buscar producto",
+                "Modificar producto",
+                "Activar / Desactivar",
+                "Eliminar producto",
+            ]
         )
 
         with prod_alta:
@@ -208,6 +262,39 @@ def render_carta(factory, cuit_usuario, admin):
                         )
                     st.success("Producto creado.")
                     st.rerun()
+
+        with prod_buscar:
+            with st.form("form_buscar_producto"):
+                texto = st.text_input("Nombre del producto", key="prod_buscar_text")
+                buscar = st.form_submit_button("Buscar producto")
+            if buscar:
+                with factory() as s:
+                    resultados = buscar_productos_por_texto(
+                        s, texto, cuit_restaurante=None if admin else cuit_usuario
+                    )
+                    cats = {c.id_categoria: c.nombre_categoria for c in listar_categorias(s)}
+                    rests = {r.cuit: r.nombre_fantasia for r in s.scalars(select(Restaurante))}
+                if resultados:
+                    st.dataframe(
+                        pd.DataFrame(
+                            [
+                                {
+                                    "ID": p.id_producto,
+                                    "Producto": p.nombre_producto,
+                                    "Categoría": cats.get(p.id_categoria_producto, "Sin categoría"),
+                                    "Restaurante": rests.get(
+                                        p.cuit_restaurante, p.cuit_restaurante
+                                    ),
+                                    "Precio": float(p.precio_unitario),
+                                    "Activo": bool(p.activo),
+                                }
+                                for p in resultados
+                            ]
+                        ),
+                        use_container_width=True,
+                    )
+                else:
+                    st.info("No se encontraron productos para ese texto.")
 
         with prod_modificar:
             if not productos_obj:
