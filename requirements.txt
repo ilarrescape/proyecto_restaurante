@@ -1,4 +1,5 @@
 streamlit
+plotly
 pandas==3.0.5
 SQLAlchemy==2.0.52
 mysql-connector-python==26.7.0
