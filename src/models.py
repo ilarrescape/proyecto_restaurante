@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -16,8 +17,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    BIGINT,
+    DECIMAL,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.dialects.mysql import BIGINT as MYSQL_BIGINT
 
 class Base(DeclarativeBase):
     pass
@@ -301,14 +305,14 @@ class Usuario(Base):
     )
 
     dni_empleado: Mapped[Optional[int]] = mapped_column(
-        BIGINT(unsigned=True),
+        BIGINT().with_variant(MYSQL_BIGINT(unsigned=True), "mysql"),
         ForeignKey("empleado.dni"),
         unique=True,
         nullable=True
     )
 
     cuit_restaurante: Mapped[Optional[int]] = mapped_column(
-        BIGINT(unsigned=True),
+        BIGINT().with_variant(MYSQL_BIGINT(unsigned=True), "mysql"),
         ForeignKey("restaurante.cuit"),
         nullable=True
     )

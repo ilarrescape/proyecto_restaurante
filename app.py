@@ -14,6 +14,7 @@ from src.services.tipo_comprobante import (
     list_tipos_comprobante,
     update_tipo_comprobante,
 )
+from src.services.empleado import render_employees
 
 st.set_page_config(page_title="Gestión de Restaurante", page_icon="🍽️")
 
@@ -68,7 +69,7 @@ try:
 
     section = st.sidebar.radio(
         "Administración",
-        ["Restaurantes", "Usuarios", "Cargos", "Tipos de comprobante"],
+        ["Restaurantes", "Usuarios", "Empleados", "Cargos", "Tipos de comprobante"],
     )
     with factory() as session:
         restaurants = {r.cuit: r.nombre_fantasia for r in session.scalars(select(Restaurante))}
@@ -125,6 +126,8 @@ try:
                     update_user(session, st.session_state.user_id, selected.id_usuario, role_id, restaurant_id, employee_id, active)
                 st.success("Usuario actualizado.")
                 st.rerun()
+    elif section == "Empleados":
+        render_employees(factory, st.session_state.user_id)
     elif section == "Cargos":
         st.subheader("Administrar cargos")
         with st.form("create_cargo"):
